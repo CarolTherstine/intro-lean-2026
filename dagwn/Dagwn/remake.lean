@@ -37,7 +37,6 @@ inductive Reaches (g : Graph) : Vertex → Vertex → Prop where
       Reaches g y z →
       Reaches g x z
 
-
 theorem reaches_inv (g : Graph) (x y : Vertex) :
     Reaches g x y → x ∈ g.vertices ∧ y ∈ g.vertices := by
   intro h; cases h with
@@ -48,7 +47,7 @@ def Asymmetry (g  : Graph) : Prop :=
   ∀ x y : Vertex,
   Reaches g x y  → ¬ Reaches g y x
 
-def transvt (g  : Graph) : Prop :=
+def Transitivity (g  : Graph) : Prop :=
   ∀ x y z: Vertex, Reaches g x y → Reaches g y z → Reaches g x z
 
 def Irreflexive (g  : Graph) : Prop :=
@@ -70,10 +69,10 @@ theorem Reaches.trans {g : Graph} {x y z : Vertex}
     exact Reaches.step _ _ _ hx hw (reaches_inv g _ _ h2).2 hedge (ih h2)
 
 theorem acyclic_with_irrefl_trans_asym :
-  ∀ g : Graph, Acyclic g ↔ Asymmetry g ∧ Irreflexive g ∧ transvt g :=by
+  ∀ g : Graph, Acyclic g ↔ Asymmetry g ∧ Irreflexive g ∧ Transitivity g :=by
   intro g
   constructor
-  · unfold Acyclic Asymmetry Irreflexive transvt
+  · unfold Acyclic Asymmetry Irreflexive Transitivity
     intro h
     refine ⟨?_, ?_, ?_⟩
     .
@@ -85,7 +84,7 @@ theorem acyclic_with_irrefl_trans_asym :
       intro x y z hxy hyz
       exact Reaches.trans hxy hyz
   .
-    unfold Acyclic Asymmetry Irreflexive transvt
+    unfold Acyclic Asymmetry Irreflexive Transitivity
     rintro ⟨hasym, -, -⟩ x hxx
     exact hasym x x hxx hxx
 
