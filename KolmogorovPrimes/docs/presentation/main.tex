@@ -1,0 +1,1469 @@
+\documentclass[10pt, aspectratio=43]{beamer}
+
+% --- Pacotes Básicos ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{tcolorbox}
+\usepackage{booktabs} % \toprule, \midrule, \bottomrule usados na tabela de resultados
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\usepackage[alf]{abntex2cite}
+\setbeamertemplate{caption}[numbered]
+
+% --- Configuração Visual IDÊNTICA ao PDF 09-logic-in-lean ---
+\usetheme{Singapore} % Tema nativo que gera o degradê e os miniframes exatamente como no PDF
+\setbeamertemplate{navigation symbols}{} % Remove ícones de navegação inferiores
+
+% Cores originais do Beamer/PDF
+\definecolor{pucblue}{RGB}{51, 51, 179} % Azul clássico do Beamer (structure) usado no PDF
+\definecolor{commentgreen}{RGB}{0, 110, 0}
+\definecolor{keywordblue}{RGB}{0, 0, 180}
+
+\setbeamercolor{structure}{fg=pucblue}
+\setbeamercolor{title}{fg=pucblue}
+\setbeamercolor{frametitle}{fg=pucblue}
+\setbeamercolor{section in head/foot}{fg=pucblue}
+
+% Ajusta a cor do degradê do tema Singapore para o tom suave do PDF
+\colorlet{beamer@blendedblue}{pucblue}
+
+% Estilo reutilizável para as caixas (tcolorbox); evita repetir as cores em cada slide
+\tcbset{
+  pucbox/.style={colback=pucblue!5!white, colframe=blue!75!black}
+}
+
+% --- Bolinhas vazadas no cabeçalho e marcadores redondos ---
+\setbeamertemplate{mini frames}[circle]
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{enumerate items}[default]
+\setbeamertemplate{sections/subsections in toc}[sections numbered]
+
+% Título dos slides alinhado à esquerda (o tema Singapore centraliza por padrão)
+\setbeamertemplate{frametitle}[default][left]
+
+% Rodapé limpo apenas com numeração X/Y em negrito na direita (oculto quando sem número)
+\setbeamertemplate{footline}{%
+  \hfill \textbf{\insertframenumber/\inserttotalframenumber} \hspace{0.3cm} \vspace{0.2cm}
+}
+
+% Disabling the automatic table of contents at the beginning of each section.
+\AtBeginSection[]{}
+
+% --- Configuração de Caixas de Código para Lean 4 (Fundo branco e borda fina, igual ao PDF) ---
+\lstdefinelanguage{Lean4}{
+  keywords={def, abbrev, theorem, lemma, example, structure, inductive, where, by, match, intro, apply, exact, rw, cases, with, assumption, rfl, sorry, exfalso, contradiction, forall, exists, Prop, Type, Nat, Bool, List, False, True, And, Or, Not, Injective},
+  keywordstyle=\color{keywordblue}\bfseries,
+  comment=[l]{--},
+  commentstyle=\color{commentgreen}\ttfamily,
+  basicstyle=\ttfamily\footnotesize\color{pucblue!90!black},
+  backgroundcolor=\color{white},
+  frame=single,
+  rulecolor=\color{black},
+  framesep=4pt,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  showstringspaces=false,
+  breaklines=true,
+  literate=
+    {→}{{$\rightarrow$}}1
+    {←}{{$\leftarrow$}}1
+    {↔}{{$\leftrightarrow$}}1
+    {∀}{{$\forall$}}1
+    {∃}{{$\exists$}}1
+    {∈}{{$\in$}}1
+    {∉}{{$\notin$}}1
+    {⊆}{{$\subseteq$}}1
+    {∧}{{$\wedge$}}1
+    {∨}{{$\vee$}}1
+    {¬}{{$\neg$}}1
+    {≠}{{$\neq$}}1
+    {≤}{{$\le$}}1
+    {≥}{{$\ge$}}1
+    {α}{{$\alpha$}}1
+    {β}{{$\beta$}}1
+    {ℕ}{{$\mathbb{N}$}}1
+    {∞}{{$\infty$}}1
+    {∣}{{$\mid$}}1
+    {ç}{{\c{c}}}1
+    {ã}{{\~a}}1
+}
+
+% --- Metadados da Apresentação (Formatação nativa idêntica à capa do PDF) ---
+\title[Prime Factorization and Kolmogorov Complexity]{
+    Formalizing the Relationship Between Prime Factorization
+    and Relative Kolmogorov Complexity in Lean 4
+}
+\subtitle{
+    Smooth Numbers and the Infinitude of Primes
+}\author{Gabriel Resende Machado\texorpdfstring{\\[0.2ex]}{, }{\footnotesize INF2290: Topics in Theory of Computation IV -- Formalization in Lean}}
+\institute{\small Department of Informatics, PUC-Rio}
+\date{\tikz[remember picture,overlay] \node[anchor=south, yshift=0.5cm] at (current page.south) {December 10, 2026};}
+
+\begin{document}
+
+% --- SLIDE DE TÍTULO ---
+% Exibe o cabeçalho com degradê, mas omite o número de página no rodapé (como na pág. 1 do PDF)
+{
+  \setbeamertemplate{footline}{}
+  \begin{frame}
+    \titlepage
+  \end{frame}
+}
+
+% --- SUMÁRIO GERAL INICIAL (Igual à pág. 2 do PDF) ---
+{
+  \setbeamertemplate{footline}{}
+  \begin{frame}[noframenumbering]{Outline}
+    \tableofcontents
+  \end{frame}
+}
+
+% =========================================================================
+\section{Introduction}
+% =========================================================================
+
+\begin{frame}{Motivation, Problem and Objective}
+    \small
+    \begin{itemize}
+        \item \textbf{Research problem:}
+        How can prime factorization be used to construct
+        binary descriptions whose correctness and length
+        can be formally verified?
+        \medskip
+        \item \textbf{Motivation:}
+        The incompressibility method provides an alternative
+        approach to classical problems in number theory,
+        including the infinitude of primes
+        \cite{schoning1998kolmogorov}.
+    \end{itemize}
+    \medskip
+    \begin{tcolorbox}[pucbox, title=Research Objective]
+        To establish a formally verified relationship between
+        prime factorization and relative Kolmogorov complexity
+        in Lean 4, deriving:
+
+        \begin{itemize}
+            \item Complexity bounds for words with restricted
+                  prime support;
+
+            \item Cardinality bounds for words associated
+                  with smooth numbers;
+
+            \item The infinitude of primes through
+                  incompressibility.
+        \end{itemize}
+
+    \end{tcolorbox}
+
+\end{frame}
+
+\section{Theoretical Background}
+
+
+\begin{frame}{Regularity vs. Randomness}
+    \vspace{1mm}
+    \begin{itemize}
+        \item \small{An object is random if its sequence cannot be generated by a program shorter than the sequence itself;}
+        \medskip
+        \item \textbf{\small{Random objects are commonly called incompressible via Kolmogorov Complexity.}}
+    \end{itemize}
+    \medskip
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.88\textwidth]{figures/kolmogorov_examples.png}
+        \caption{\footnotesize{Regularity vs. Randomness in Kolmogorov Complexity: algorithmic incompressibility as the true measure of randomness.}}
+        \label{fig:kolmogorov_examples}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Relative Kolmogorov Complexity}
+    \small 
+    Let $D$ be a fixed deterministic description method.
+    The Relative Kolmogorov Complexity $K_D(w)$ is the
+    length, in bits, of the shortest description that
+    produces a binary word $w$, where $|w|=L$.
+
+    \begin{tcolorbox}[pucbox, title=Formal Definition]
+        \footnotesize
+
+        \begin{equation}
+            K_D(w) =
+            \min\{|d| : D(d)\downarrow=w\},
+        \end{equation}
+
+        where $K_D(w)=\infty$ if no valid description exists.
+
+        \medskip
+
+        In cases (a) and (b) of
+        Figure~\ref{fig:kolmogorov_examples},
+        the sequences follow computable rules.
+        For a suitable description method, they may admit
+        a description $d$ such that
+
+        \begin{equation}
+            K_D(w) \leq |d| < L-c.
+        \end{equation}
+
+        In contrast, most sufficiently long sequences
+        generated by fair coin tosses cannot be
+        substantially compressed. A word is called
+        $c$-incompressible relative to $D$ if
+
+        \begin{equation}
+            K_D(w) \geq L-c.
+        \end{equation}
+
+        Here, $c$ is a nonnegative integer representing
+        the maximum compression tolerance, in bits,
+        relative to the original word length.
+    \end{tcolorbox}
+
+\end{frame}
+
+\begin{frame}{The Incompressibility Principle}
+
+    \small
+
+    For a fixed deterministic description method $D$,
+    consider the binary words of length $L$:
+
+    \begin{itemize}
+        \item Number of distinct words:
+              $2^L$;
+        \item Number of descriptions shorter than $L$:
+              $\displaystyle\sum_{j=0}^{L-1}2^j=2^L-1$.
+    \end{itemize}
+
+    \vspace{0.4em}
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.46\textwidth}
+
+        \setbeamerfont{caption}{size=\scriptsize}
+        \begin{figure}
+            \centering
+            \includegraphics[
+                width=\linewidth
+            ]{figures/incompressibility_counting.png}
+            \caption{Seven shorter descriptions cannot
+            produce all eight binary words of length $L=3$ under a
+            fixed deterministic description method.}
+        \end{figure}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.38\textheight}
+
+        \column{0.50\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Incompressibility Principle,
+            left=5pt, right=5pt
+        ]
+
+            \footnotesize
+            \raggedright
+            \setlength{\abovedisplayskip}{4pt}
+            \setlength{\belowdisplayskip}{4pt}
+
+            By the Pigeonhole Principle, shorter descriptions
+            cannot cover all words of length $L$. Therefore,
+
+            \[
+                \exists w\in\{0,1\}^{L}:
+                \quad K_D(w)\geq L.
+            \]
+
+            More generally, for any $r\in\mathbb{N}$,
+
+            \[
+                \fcolorbox{pucblue}{white}{$
+                    \left|\{w\in\{0,1\}^{*}:K_D(w)<r\}\right|
+                    <2^r
+                $}
+            \]
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+\end{frame}
+
+\begin{frame}{Prime Factorization and Smooth Numbers}
+
+    \small
+    \medskip
+
+    By the Fundamental Theorem of Arithmetic, every
+    integer $n>1$ has a unique prime factorization,
+    up to the order of its factors.
+
+    \begin{equation}
+        n = \prod_{p\in S_n}p^{F_n(p)},
+        \qquad S_n = \{p : F_n(p)\neq 0\}.
+    \end{equation}
+
+    \begin{itemize}
+        \footnotesize
+        \item $F_n(p)$: exponent of prime $p$ in the factorization of $n$;
+        \item $S_n$: support of the factorization, i.e.,
+          the set of primes with nonzero exponent.
+    \end{itemize}
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.46\textwidth}
+        \vspace{-2mm}
+        \setbeamerfont{caption}{size=\scriptsize}
+        \begin{figure}
+            \centering
+            \includegraphics[
+                width=0.96\linewidth
+            ]{figures/restricted_prime_support.png}
+            \caption{Correct reconstruction requires the chosen
+            prime set to contain the support of the factorization.}
+            \label{fig:restricted_prime_support}
+        \end{figure}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.38\textheight}
+
+        \column{0.50\textwidth}
+
+        \vspace{-5mm}
+        \begin{tcolorbox}[
+            pucbox,
+            title=Smooth Numbers,
+            left=5pt, right=5pt
+        ]
+            \tiny
+            \raggedright
+            \setlength{\abovedisplayskip}{4pt}
+            \setlength{\belowdisplayskip}{4pt}
+
+            A positive integer $n$ is $y$-smooth if all its prime factors are at most $y$, that is,
+            \[
+                S_n \subseteq
+                \{p\in\mathcal{P}:p\leq y\}.
+            \]
+
+            For instance, since
+            \[
+                S_{360}=\{2,3,5\},
+            \]
+            the integer $360$ is $5$-smooth
+            (and also $7$-smooth), but it is not $3$-smooth.
+            \medskip
+            More generally, this work considers any fixed finite prime set $P$ satisfying $S_n\subseteq P$.
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+\end{frame}
+
+\begin{frame}{Binary Words and Integer Logarithms}
+    \small
+    \medskip
+    Let $\Sigma=\{0,1\}$ and let
+    $w=(b_0,\ldots,b_{L-1})\in\Sigma^*$ be a binary
+    word of length $L$.
+
+    In the \textit{little-endian} representation,
+    bits are ordered from least to most significant:
+
+    \begin{equation}
+        V(w)=\sum_{i=0}^{L-1}b_i2^i.
+    \end{equation}
+
+    \vspace{-2mm}
+    \begin{columns}[c, onlytextwidth]
+        \column{0.42\textwidth}
+
+        \setbeamerfont{caption}{size=\scriptsize}
+        \begin{figure}
+            \centering
+            \includegraphics[
+                width=\linewidth
+            ]{figures/little_endian.png}
+            \caption{Little-endian evaluation of a binary word.}
+            \label{fig:little_endian}
+        \end{figure}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.40\textheight}
+
+        \column{0.53\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Binary Length and Integer Logarithms,
+            fonttitle=\small,
+            left=5pt, right=5pt, top=3pt, bottom=3pt
+        ]
+
+            \footnotesize
+            \raggedright
+            \setlength{\abovedisplayskip}{3pt}
+            \setlength{\belowdisplayskip}{3pt}
+
+            Let $\operatorname{bin}(n)$ denote the canonical
+            binary representation of $n$, and define
+
+            \[
+                \ell(n)=
+                \begin{cases}
+                    0, & n=0,\\
+                    \lfloor\log_2 n\rfloor, & n>0.
+                \end{cases}
+            \]
+
+            Then,
+
+            \[
+                |\operatorname{bin}(n)|=\ell(n)+1
+                \quad (n>0).
+            \]
+
+            For example, $\ell(13)=3$ and
+            $|\operatorname{bin}(13)|=4$.
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+\end{frame}
+
+\begin{frame}{Self-Terminating Codes and Ambiguity Encoding}
+
+    \small
+    \medskip
+    Concatenating binary representations does not
+    necessarily preserve their individual boundaries,
+    even when the number of encoded elements is known.
+    
+    \medskip
+    For example, using little-endian representations:
+
+    \begin{equation}
+        \underbrace{1}_{\operatorname{bin}(1)}
+        \mathbin{\|}
+        \underbrace{01}_{\operatorname{bin}(2)}
+        =
+        \underbrace{101}_{\operatorname{bin}(5)}
+        \mathbin{\|}
+        \underbrace{\varepsilon}_{\operatorname{bin}(0)}.
+    \end{equation}
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.48\textwidth}
+
+        \setbeamerfont{caption}{size=\scriptsize}
+        \begin{figure}
+            \centering
+            \includegraphics[
+                width=0.8\linewidth
+            ]{figures/ambiguous_concatenation.png}
+            \caption{Different exponent lists may produce
+            identical binary concatenations.}
+            \label{fig:ambiguous_concatenation}
+        \end{figure}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.40\textheight}
+
+        \column{0.48\textwidth}
+
+        \setbeamerfont{caption}{size=\scriptsize}
+        \begin{figure}
+            \centering
+            \includegraphics[
+                width=\linewidth
+            ]{figures/little_endian_ambiguity.png}
+            \caption{Trailing zeros do not change the
+            little-endian value, so the value alone does not
+            determine the word length.}
+            \label{fig:little_endian_ambiguity}
+        \end{figure}
+
+    \end{columns}
+
+\end{frame}
+
+
+% =========================================================================
+\section[Methodology]{Formalization Methodology}
+% =========================================================================
+
+\begin{frame}{Formalization Environment and Architecture}
+    \medskip
+    \begin{figure}
+        \centering
+        \includegraphics[
+            width=0.8\textwidth,
+            height=0.70\textheight,
+            keepaspectratio
+        ]{figures/formalization_architecture.png}
+
+        \caption{\scriptsize{
+            Modular architecture of the Lean 4 formalization
+            and its mathematical dependencies.
+        }}
+        \label{fig:formalization_architecture}
+    \end{figure}
+
+\end{frame}
+
+\begin{frame}[fragile]{Embedding Binary Words into Natural Numbers}
+    \small
+    \medskip
+    Binary evaluation alone does not preserve redundant
+    high-order zeros. To overcome this limitation,
+    a sentinel bit is appended to the original word.
+
+    \begin{equation}
+        \footnotesize
+        N(w)=V(w\mathbin{\|}[1])=2^L+V(w),
+        \qquad L=|w|.
+    \end{equation}
+
+    \setbeamerfont{caption}{size=\scriptsize}
+    \begin{figure}
+        \centering
+        \includegraphics[
+            width=0.85\textwidth,
+            height=0.34\textheight,
+            keepaspectratio
+        ]{figures/sentinel_bit.png}
+        \vspace{-0.8em}
+        \caption{Appending a high-order sentinel bit preserves the original word length and maps distinct binary words to distinct positive natural numbers.}
+        \label{fig:binary_sentinel}
+    \end{figure}
+
+    \vspace{-0.8em}
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.55\textwidth}
+
+        \begin{lstlisting}[
+            language=Lean4,
+            numbers=left,
+            numberstyle=\tiny\color{gray},
+            numbersep=6pt,
+            xleftmargin=14pt,
+            framexleftmargin=12pt,
+            basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+            columns=fullflexible,
+            keepspaces=true,
+            gobble=12
+        ]
+            def wordToNat (w : BinWord) : ℕ :=
+              decodeBin (w ++ [true])
+
+            theorem bin_wordToNat (w : BinWord) :
+              bin (wordToNat w) = w ++ [true]
+        \end{lstlisting}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.17\textheight}
+
+        \column{0.41\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Verified Properties,
+            fonttitle=\footnotesize,
+            left=5pt, right=5pt, top=2pt, bottom=2pt
+        ]
+
+            \tiny
+            \centering
+            $2^L\leq N(w)<2^{L+1}$
+
+            \smallskip
+            $\Downarrow$
+            \smallskip
+
+            $N(w)>0,\quad \ell(N(w))=L$
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+\end{frame}
+
+\begin{frame}[fragile]{Representation through Prime Exponents}
+    \medskip
+    \small
+
+    Let $P=\{p_1,\ldots,p_k\}$ be a fixed finite set
+    of primes with a fixed enumeration. For $n=N(w)$,
+    define the exponent extraction map:
+
+    \begin{equation}
+        X_P(n)=(F_n(p_1),\ldots,F_n(p_k)).
+    \end{equation}
+
+    \setbeamerfont{caption}{size=\scriptsize}
+    \begin{figure}
+        \centering
+        \includegraphics[
+            width=0.90\textwidth,
+            height=0.28\textheight,
+            keepaspectratio
+        ]{figures/prime_exponent_representation.png}
+        \vspace{-5mm}
+        \caption{Representation and reconstruction of a natural
+        number through its prime factorization exponents.}
+        \label{fig:prime_exponent_representation}
+    \end{figure}
+
+    \vspace{-0.8em}
+
+    \begin{lstlisting}[
+        language=Lean4,
+        numbers=left,
+        numberstyle=\tiny\color{gray},
+        numbersep=6pt,
+        xleftmargin=14pt,
+        framexleftmargin=12pt,
+        basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+        columns=fullflexible,
+        keepspaces=true,
+        gobble=8
+    ]
+        def extractExponents (ps : List ℕ) (n : ℕ) : List ℕ :=
+          ps.map (fun p => n.factorization p)
+
+        def reconstructFromExponents : List ℕ → List ℕ → ℕ
+          | [], [] => 1
+          | p :: ps, e :: es =>
+            p ^ e * reconstructFromExponents ps es
+          | _, _ => 0
+    \end{lstlisting}
+
+\end{frame}
+
+\begin{frame}[fragile]{Self-Terminating Encoding}
+    \medskip
+    \small
+
+    To preserve the boundaries between encoded exponents,
+    each data bit is preceded by a continuation flag ($0$),
+    and each codeword ends with a stop flag ($1$).
+    \vspace{-2mm}
+
+    \begin{equation}
+        \footnotesize
+        \operatorname{bar}(\varepsilon)=[1],
+        \qquad
+        \operatorname{bar}(b::u)
+        =[0,b]\mathbin{\|}\operatorname{bar}(u).
+    \end{equation}
+
+    \setbeamerfont{caption}{size=\scriptsize}
+    \begin{figure}
+        \centering
+        \includegraphics[
+            width=0.90\textwidth,
+            height=0.25\textheight,
+            keepaspectratio
+        ]{figures/self_terminating_encoding.png}
+        \vspace{-5mm}
+        \caption{Encoding a binary word using continuation
+        and stop flags.}
+        \label{fig:self_terminating_encoding}
+    \end{figure}
+
+    \vspace{-1.2em}
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.55\textwidth}
+
+        \begin{lstlisting}[
+            language=Lean4,
+            numbers=left,
+            numberstyle=\tiny\color{gray},
+            numbersep=6pt,
+            xleftmargin=14pt,
+            framexleftmargin=12pt,
+            basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+            columns=fullflexible,
+            keepspaces=true,
+            gobble=12
+        ]
+            def bar (s : BinWord) : BinWord :=
+              match s with
+              | [] => [true]
+              | b :: bs => false :: b :: bar bs
+
+            theorem decodeBar_append
+                (w rest : BinWord) :
+                decodeBar (bar w ++ rest) =
+                  some (w, rest)
+        \end{lstlisting}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.22\textheight}
+
+        \column{0.41\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Verified Properties,
+            fonttitle=\footnotesize,
+            left=5pt, right=5pt, top=2pt, bottom=2pt
+        ]
+
+            \tiny
+
+            Exact encoded length:
+
+            \smallskip
+            {\centering
+            $|\operatorname{bar}(u)|=2|u|+1$\par}
+
+            \smallskip
+            Suffix-preserving decoding:
+
+            \smallskip
+            {\centering
+            $\operatorname{decodeBar}
+            (\operatorname{bar}(u)\mathbin{\|}v)$\\
+            $=\operatorname{some}(u,v)$\par}
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+\end{frame}
+
+\begin{frame}[fragile]{Verified Encoding and Decoding}
+    \medskip
+    \small
+
+    Each exponent $e$ is encoded as
+    $C(e)=\operatorname{bar}(\operatorname{bin}(e))$.
+    The complete description is obtained by concatenating
+    the encoded exponents:
+    \begin{equation}
+        E_P(w)=T(X_P(N(w))),
+        \qquad
+        T(e_1,\ldots,e_k)
+        =C(e_1)\mathbin{\|}\cdots\mathbin{\|}C(e_k).
+    \end{equation}
+
+    \setbeamerfont{caption}{size=\scriptsize}
+    \begin{figure}
+        \centering
+        \includegraphics[
+            width=0.95\textwidth,
+            height=0.25\textheight,
+            keepaspectratio
+        ]{figures/verified_encoding_decoding.png}
+        \vspace{-3mm}
+        \caption{Encoding and recovery of a binary word
+        through its prime factorization exponents.}
+        \label{fig:verified_encoding_decoding}
+    \end{figure}
+
+    \vspace{-1.2em}
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.58\textwidth}
+
+        \begin{lstlisting}[
+            language=Lean4,
+            numbers=left,
+            numberstyle=\tiny\color{gray},
+            numbersep=6pt,
+            xleftmargin=14pt,
+            framexleftmargin=12pt,
+            basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+            columns=fullflexible,
+            keepspaces=true,
+            gobble=12
+        ]
+            def primeEncode (ps : List ℕ)
+                (w : BinWord) : BinWord :=
+              encodeExponents
+                (extractExponents ps (wordToNat w))
+
+            def primeDescriptionMethod (ps : List ℕ) :
+                DescriptionMethod BinWord where
+              run tape := Computation.pure
+                (decodePrimeWord ps tape)
+        \end{lstlisting}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.20\textheight}
+
+        \column{0.38\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Verified Correctness,
+            fonttitle=\footnotesize,
+            left=5pt, right=5pt, top=2pt, bottom=2pt
+        ]
+
+            \tiny
+            \raggedright
+
+            If $S_{N(w)}\subseteq P$, then
+
+            \smallskip
+            {\centering
+            $D_P(E_P(w))=w$,\par}
+
+            \smallskip
+            so $E_P(w)$ is a valid
+            description of $w$ under $D_P$.
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+\end{frame}
+
+\begin{frame}[fragile]{Upper Bound on the Description Length}
+    \medskip
+    \small
+
+    Let $P=\{p_1,\ldots,p_k\}$ be a fixed finite prime
+    set, $L=|w|$, and $n=N(w)$.
+
+    \medskip
+
+    \begin{columns}[T, onlytextwidth]
+
+        \column{0.47\textwidth}
+
+        \footnotesize
+        \setlength{\abovedisplayskip}{3pt}
+        \setlength{\belowdisplayskip}{3pt}
+
+        \textbf{Step 1: Bounding the Exponents}
+
+        \smallskip
+        Since $p_i\geq 2$ and $p_i^{e_i}\mid n$,
+        \[
+            2^{e_i}\leq p_i^{e_i}\leq n
+            \;\Longrightarrow\;
+            e_i\leq\ell(n).
+        \]
+        By the sentinel construction,
+        $\ell(N(w))=L$. Therefore,
+        \[
+            \boxed{e_i\leq L.}
+        \]
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.30\textheight}
+
+        \column{0.49\textwidth}
+
+        \footnotesize
+        \setlength{\abovedisplayskip}{3pt}
+        \setlength{\belowdisplayskip}{3pt}
+
+        \textbf{Step 2: Bounding Each Code}
+
+        \smallskip
+        Since $C(e_i)=
+        \operatorname{bar}(\operatorname{bin}(e_i))$,
+        \[
+            \begin{aligned}
+                |C(e_i)|
+                &=2|\operatorname{bin}(e_i)|+1\\
+                &\leq 2\ell(e_i)+3
+                \leq 2\ell(L)+3.
+            \end{aligned}
+        \]
+        Hence, every encoded exponent satisfies
+        \[
+            \boxed{|C(e_i)|\leq 2\ell(L)+3.}
+        \]
+
+    \end{columns}
+
+    \medskip
+
+    \begin{tcolorbox}[
+        pucbox,
+        title=Step 3: Bounding the Complete Description,
+        fonttitle=\footnotesize,
+        top=0pt, bottom=2pt
+    ]
+
+        \footnotesize
+        \setlength{\abovedisplayskip}{0pt}
+        \setlength{\belowdisplayskip}{0pt}
+
+        \[
+            |E_P(w)|=
+            \sum_{i=1}^{k}|C(e_i)|
+            \leq
+            \underbrace{k(2\ell(L)+3)}_{B_P(L)}.
+        \]
+
+    \end{tcolorbox}
+
+    \begin{lstlisting}[
+        language=Lean4,
+        numbers=left,
+        numberstyle=\tiny\color{gray},
+        numbersep=6pt,
+        xleftmargin=14pt,
+        framexleftmargin=12pt,
+        basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+        columns=fullflexible,
+        keepspaces=true,
+        gobble=8
+    ]
+        theorem primeEncode_length (ps : List ℕ) (w : BinWord)
+            (h_primes : ∀ p ∈ ps, Nat.Prime p) :
+            (primeEncode ps w).length ≤ ps.length * (2 * Nat.log2 w.length + 3)
+    \end{lstlisting}
+
+\end{frame}
+
+\begin{frame}[fragile]{Relative Complexity and External Prime Factors}
+
+    \small
+
+    Let $P$ be a fixed finite set of primes and $L=|w|$.
+    Under the condition $S_{N(w)}\subseteq P$,
+    the previous results establish:
+
+    \medskip
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.48\textwidth}
+
+        \centering
+        \textbf{Verified Correctness}\\[2pt]
+        $D_P(E_P(w))=w$
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.08\textheight}
+
+        \column{0.48\textwidth}
+
+        \centering
+        \textbf{Verified Length Bound}\\[2pt]
+        $|E_P(w)|\leq B_P(L)$
+
+    \end{columns}
+
+    \medskip
+
+    \begin{columns}[T, onlytextwidth]
+
+        \column{0.54\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Relative Complexity Bound,
+            fonttitle=\footnotesize,
+            equal height group=complexity,
+            left=5pt, right=5pt, top=2pt, bottom=2pt
+        ]
+
+            \footnotesize
+            \raggedright
+
+            Since $E_P(w)$ is a valid description of $w$,
+
+            \smallskip
+            {\centering
+            $\boxed{K_{D_P}(w)\leq |E_P(w)|\leq B_P(L)}$\par}
+
+            \smallskip
+            where $B_P(L)=|P|(2\ell(L)+3)$.
+
+        \end{tcolorbox}
+
+        \column{0.02\textwidth}
+
+        \column{0.44\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Contrapositive,
+            fonttitle=\footnotesize,
+            equal height group=complexity,
+            valign=center,
+            left=5pt, right=5pt, top=2pt, bottom=2pt
+        ]
+
+            \footnotesize
+            \centering
+
+            $K_{D_P}(w)>B_P(L)$\\[1pt]
+            $\Downarrow$\\[1pt]
+            $\exists p\in\mathcal{P}:\;
+            p\mid N(w)\land p\notin P$
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+    \medskip
+
+    \begin{lstlisting}[
+        language=Lean4,
+        numbers=left,
+        numberstyle=\tiny\color{gray},
+        numbersep=6pt,
+        xleftmargin=14pt,
+        framexleftmargin=12pt,
+        basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+        columns=fullflexible,
+        keepspaces=true,
+        gobble=8
+    ]
+        theorem ecomplexity_le_primeDescriptionBound
+            (P : Finset ℕ) (w : BinWord)
+            (h_primes : ∀ p ∈ P, Nat.Prime p)
+            (h_support : (wordToNat w).factorization.support ⊆ P) :
+            (primeDescriptionMethod P.toList).ecomplexity w ≤
+              (primeDescriptionBound P w.length : ℕ∞)
+    \end{lstlisting}
+
+\end{frame}
+
+\begin{frame}[fragile]{Cardinality Bound for Smooth Words}
+
+    \small
+
+    Let $P$ be a fixed finite set of primes.
+    Define the set of length-$L$ words whose associated
+    numbers have restricted prime support:
+    \begin{equation}
+        S_{P,L}=
+        \{w\in\Sigma^*:|w|=L,\ S_{N(w)}\subseteq P\}.
+    \end{equation}
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.50\textwidth}
+
+        \footnotesize
+        \raggedright
+
+        By the relative complexity bound,
+
+        {\centering
+        $w\in S_{P,L}
+        \implies K_{D_P}(w)\leq B_P(L)$.\par}
+
+        Therefore,
+
+        {\centering
+        $S_{P,L}\subseteq
+        \{w:K_{D_P}(w)<B_P(L)+1\}$.\par}
+
+        Applying the counting principle,
+
+        \smallskip
+        {\centering
+        $\boxed{|S_{P,L}|<2^{B_P(L)+1}}$.\par}
+
+        \smallskip
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Worked Example,
+            fonttitle=\footnotesize,
+            left=5pt, right=5pt, top=2pt, bottom=2pt
+        ]
+
+            \footnotesize
+            \centering
+
+            $P=\{2,3\}$, $L=64$:\quad
+            $B_P(64)=2(2\cdot6+3)=30$,\\[2pt]
+            $|S_{P,64}|<2^{31}$,\quad
+            $|S_{P,64}|/2^{64}<2^{-33}$.
+
+        \end{tcolorbox}
+
+        \column{0.03\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.42\textheight}
+
+        \column{0.47\textwidth}
+
+        \setbeamerfont{caption}{size=\scriptsize}
+        \begin{figure}
+            \centering
+            \includegraphics[
+                width=\linewidth,
+                height=0.40\textheight,
+                keepaspectratio
+            ]{figures/smooth_words_cardinality.png}
+            \caption{Inclusion of smooth words in the set
+            of low-complexity descriptions.}
+            \label{fig:smooth_words_cardinality}
+        \end{figure}
+
+    \end{columns}
+
+    \vspace{-0.2em}
+
+    \begin{lstlisting}[
+        language=Lean4,
+        numbers=left,
+        numberstyle=\tiny\color{gray},
+        numbersep=6pt,
+        xleftmargin=14pt,
+        framexleftmargin=12pt,
+        basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+        columns=fullflexible,
+        keepspaces=true,
+        gobble=8
+    ]
+        theorem encard_smooth_words_lt (P : Finset ℕ) (L : ℕ)
+            (h_primes : ∀ p ∈ P, Nat.Prime p) :
+            (smoothWords P L).encard < (2 : ℕ∞) ^ (primeDescriptionBound P L + 1)
+    \end{lstlisting}
+
+\end{frame}
+
+\begin{frame}[fragile]{Infinitude of Primes}
+    \medskip
+    \small
+
+    Let $P$ be an arbitrary finite set of primes,
+    $k=|P|$, and $D_P$ the corresponding fixed
+    description method.
+
+    \begin{columns}[T, onlytextwidth]
+
+        \column{0.48\textwidth}
+
+        \footnotesize
+        \raggedright
+        \setlength{\abovedisplayskip}{2pt}
+        \setlength{\belowdisplayskip}{2pt}
+
+        \textbf{Step 1: Choosing a Length}\\[2pt]
+        Choose a length $L$ large enough that
+        \[
+            B_P(L)=k(2\ell(L)+3)<L.
+        \]
+        A formally verified choice is $L=2^{4k+4}$.
+
+        \smallskip
+        \textbf{Step 2: Incompressibility}\\[2pt]
+        There exists a word $w$ such that
+        \[
+            |w|=L,\qquad K_{D_P}(w)\geq L.
+        \]
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.30\textheight}
+
+        \column{0.48\textwidth}
+
+        \footnotesize
+        \raggedright
+        \setlength{\abovedisplayskip}{2pt}
+        \setlength{\belowdisplayskip}{2pt}
+
+        \textbf{Step 3: External Prime Factor}\\[2pt]
+        Combining both inequalities,
+        \[
+            B_P(L)<L\leq K_{D_P}(w).
+        \]
+        By the contrapositive of the
+        relative complexity bound,
+        \[
+            \exists p\in\mathcal{P}:\;
+            p\mid N(w)\land p\notin P.
+        \]
+        Thus, every finite set of primes
+        omits at least one prime.
+
+    \end{columns}
+
+    \begin{tcolorbox}[
+        pucbox,
+        title=Infinitude of Primes,
+        fonttitle=\footnotesize,
+        top=2pt, bottom=2pt,
+        before skip=2pt, after skip=1pt
+    ]
+
+        \footnotesize
+
+        If $\mathcal{P}$ were finite, taking $P=\mathcal{P}$
+        gives a contradiction. Hence,
+        $\boxed{|\mathcal{P}|=\infty.}$
+
+    \end{tcolorbox}
+
+    \begin{lstlisting}[
+        language=Lean4,
+        numbers=left,
+        numberstyle=\tiny\color{gray},
+        numbersep=6pt,
+        xleftmargin=14pt,
+        framexleftmargin=12pt,
+        basicstyle=\ttfamily\scriptsize\color{pucblue!90!black},
+        columns=fullflexible,
+        keepspaces=true,
+        gobble=8
+    ]
+        theorem exists_prime_outside_finset_by_incompressibility
+            (P : Finset ℕ) (h_primes : ∀ p ∈ P, Nat.Prime p) :
+            ∃ p : ℕ, Nat.Prime p ∧ p ∉ P
+
+        theorem infinite_primes_by_incompressibility :
+            Set.Infinite {p : ℕ | Nat.Prime p}
+    \end{lstlisting}
+
+\end{frame}
+
+% =========================================================================
+\section[Verification and Audit]{Verification and Audit}
+% =========================================================================
+
+\begin{frame}[fragile]{Verification and Dependency Audit}
+    \medskip
+    \small
+
+    Since Mathlib already provides a proof of the infinitude
+    of primes, kernel verification alone does not establish
+    whether the intended proof strategy was followed.
+
+    \begin{columns}[c, onlytextwidth]
+
+        \column{0.48\textwidth}
+
+        \setbeamerfont{caption}{size=\scriptsize}
+        \begin{figure}
+            \centering
+            \includegraphics[
+                width=\linewidth,
+                height=0.32\textheight,
+                keepaspectratio
+            ]{figures/dependency_audit.png}
+            \vspace{-3mm}
+            \caption{Dependency traversal and positive
+            control experiment.}
+            \label{fig:dependency_audit}
+        \end{figure}
+
+        \column{0.04\textwidth}
+
+        \centering
+        {\color{pucblue!40}\vrule width 0.6pt height 0.30\textheight}
+
+        \column{0.48\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Verification Results,
+            colframe=green!50!black,
+            colback=green!8,
+            coltitle=white,
+            fonttitle=\footnotesize,
+            left=4pt, right=4pt, top=2pt, bottom=2pt
+        ]
+
+            \footnotesize
+            \raggedright
+            \setlength{\leftmargini}{1.2em}
+
+            \begin{itemize}
+                \setlength{\itemsep}{1pt}
+                \item \textbf{4,071} successful build jobs;
+                \item \textbf{9/9} theorem audits passed;
+                \item No listed forbidden dependencies;
+                \item All required mathematical
+                      dependencies detected;
+                \item No unauthorized axioms.
+            \end{itemize}
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+    \begin{tcolorbox}[
+        pucbox,
+        title=Axioms Used by the Nine Target Theorems,
+        fonttitle=\footnotesize,
+        top=2pt, bottom=2pt,
+        before skip=4pt, after skip=4pt
+    ]
+
+        \footnotesize
+
+        {\scriptsize
+        \renewcommand{\arraystretch}{1.0}
+        \begin{tabular}{@{}>{\ttfamily}l@{\hspace{1em}}l@{}}
+            propext          & Logically equivalent propositions are equal. \\
+            Classical.choice & Selects an element of any nonempty type,
+                               non-constructively. \\
+            Quot.sound       & Equivalent representatives are equal
+                               in a quotient type. \\
+            \color{gray}sorryAx
+                             & \color{gray}Accepts a proposition without
+                               proof \textemdash{} \textbf{not detected}.
+        \end{tabular}\par}
+
+    \end{tcolorbox}
+
+    {\centering
+    \scriptsize
+    The audit establishes compliance with a finite dependency
+    policy, not logical independence.\par}
+
+\end{frame}
+
+% =========================================================================
+\section[Final Considerations]{Final Considerations}
+% =========================================================================
+
+\begin{frame}{Final Considerations}
+    \medskip
+    \small
+
+    This work establishes a mechanically verified relationship
+    between prime factorization and relative Kolmogorov
+    complexity in Lean 4.
+
+    \vspace{-0.4em}
+
+    \begin{columns}[T, onlytextwidth]
+
+        \column{0.53\textwidth}
+
+        \begin{tcolorbox}[
+            pucbox,
+            title=Main Contributions,
+            fonttitle=\footnotesize,
+            equal height group=final,
+            left=4pt, right=4pt, top=2pt, bottom=2pt
+        ]
+
+            \footnotesize
+            \raggedright
+            \setlength{\leftmargini}{1.2em}
+
+            \begin{itemize}
+                \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+                \item Verified encoding and decoding
+                      based on prime factorization;
+                \item Generalized reconstruction under
+                      restricted prime support;
+                \item Relative complexity and
+                      smooth-word cardinality bounds;
+                \item Infinitude of primes through
+                      incompressibility;
+                \item Dependency and axiom auditing.
+            \end{itemize}
+
+        \end{tcolorbox}
+
+        \column{0.03\textwidth}
+
+        \column{0.44\textwidth}
+
+        \begin{tcolorbox}[
+            colback=red!5!white,
+            colframe=red!70!black,
+            title=Limitations,
+            fonttitle=\footnotesize,
+            equal height group=final,
+            left=4pt, right=4pt, top=2pt, bottom=2pt
+        ]
+
+            \footnotesize
+            \raggedright
+            \setlength{\leftmargini}{1.2em}
+            \setbeamercolor{itemize item}{fg=red!70!black}
+
+            \begin{itemize}
+                \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+                \item Complexity relative to a
+                      specialized description method;
+                \item Conservative cardinality
+                      estimates;
+                \item No claim of mathematical
+                      novelty for classical results.
+            \end{itemize}
+
+        \end{tcolorbox}
+
+    \end{columns}
+
+    \begin{tcolorbox}[
+        colback=green!5!white,
+        colframe=green!45!black,
+        title=Future Work,
+        fonttitle=\footnotesize,
+        left=4pt, right=4pt, top=2pt, bottom=2pt,
+        before skip=6pt
+    ]
+
+        \footnotesize
+        \raggedright
+        \setlength{\leftmargini}{1.2em}
+        \setbeamercolor{itemize item}{fg=green!45!black}
+
+        \begin{itemize}
+            \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+            \item Explore more compact self-terminating codes;
+            \item Formalize and compare direct arithmetic
+                  counting bounds;
+            \item Investigate universal description methods
+                  and quantitative prime-distribution
+                  estimates through incompressibility.
+        \end{itemize}
+
+    \end{tcolorbox}
+
+\end{frame}
+
+% =========================================================================
+\section{References}
+% =========================================================================
+\begin{frame}[allowframebreaks]{References}
+    \bibliography{refs}
+\end{frame}
+\end{document}
