@@ -80,13 +80,12 @@
 \newcommand{\TituloCapa}{Wordnet (IS-A relation) and graph theory}
 \newcommand{\MesTexto}{Dec}
 \newcommand{\AnoYYYY}{2026}
-\newcommand{\AutorANome}{Carolina Santos}
-\newcommand{\AutorAemail}{carol.brandao01@hotmail.com}
-\newcommand{\AutorBNome}{Edward Hermann}
-\newcommand{\AutorCNome}{Guilherme Lima}
+\newcommand{\AutorANome}{Aluna: Carolina Santos}
+\newcommand{\AutorBNome}{Professor: Edward Hermann}
+\newcommand{\AutorCNome}{Professor: Guilherme Lima}
 
 % optional
-\newcommand{\InstitutionA}{Instituição de fora (Opcional)}
+\newcommand{\InstitutionA}{FGV}
 \newcommand{\InstitutionB}{Outra Instituição de fora (Opcional)}
 % ----------------------------------------
 
@@ -297,14 +296,136 @@ Asymmetry follows as in Proposition~\ref{prop:hypernym}.
 \end{proof}
 
 \section{Lean Formalization}
+Formalization of graphs can be done in many ways, we can cite \cite{Kementzey} as reference for a thesis over formalization of graphs and \cite{Matlib} for overall graph functions and simpler and optimized implementation of graphs (not that readable though), and this work was the base inspiration for this formalization. We first must instantiate a structure for this Directed Graph, for this we considered a graph as being a list of Vertex structure, each vertex has a list containing the edges it points to, as we are working with trees, we have topological ordering, therefore incoming edges are not necessary, if we consider only the out edges we will have everything we need to formalize our properties.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{src/graf.png}
+  \caption{Lean structure for the directed graph.}
+  \label{fig:lean}
+\end{figure}
+
+Having our base graph structure, we must instantiate the properties we need to ensure this graph structure respects to guarantee the graphs is not just any graph, but an acyclic tree.
+
+First in this work, I understood that Homonymy and Hypernymy relationships were something beyond a form of reading a tree, but they are relationships that denote more on the content present in the graph than its structure per se. My first implementations considered these relationships as base for the target properties and with a programmer mind I first implemented most definitions as returning bools, but in the context of proof, I later understood that Props made it way more straightforward to manipulate entities to solve goals.
+
+This \(Bool \leftrightarrow Prop\) relation was quite feasible for Irreflexivity and Asymetry, as they are properties that talk about local relationships (a node and itself or its direct relationships) and not the overall graph, now I sort of understand that if for all local relationships are Asymetric and Irreflexivity then the overall graph respects transitive clousure (weak transitivity), in the context of WordNet given the structure of the data, we can understand that is-a relationship is logically Strict Transitive but structurally its transitivity relies on paths (weak transitivity), I believe its because of that, that I got confused in how to implement these properties.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{src/old_irr.png}
+    \caption{Initial implementation of bool and prop irreflexivity property}
+  \end{minipage}\hfill
+  \begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{src/irr-bool-prop.png}
+    \caption{This was two forms I had to prove these properties were equivalent}
+  \end{minipage}
+\end{figure}
+
+For this I had implemented functions that related exactly to the hypernymy/hoponymy relationships, but in a way it was just properties over the reaches function, that is essentially a path function.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{src/hyponymy.png}
+  \caption{Hyponymy/Hypernymy, in this I only implemented hyponymy, because hypernymy was the same function but with x and y flipped}
+  \label{fig:lean}
+\end{figure}
+
+Following the implementation of Irreflexivity, I focused on the Asymmetry, with a similar form of implementation for both the bool and the prop.  
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{src/ass.png}
+  \caption{Assymetry bool and prop}
+  \label{fig:lean}
+\end{figure}
+
+And finally the feared Transitivity, this was a form I did to show this, which it worked for child and grandchild relationships, but not further (as induction was NEEDED for correctly defining Transitivity Closure)
+
+
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{src/trs-iff.png}
+  \caption{One of the Transitivity tries}
+  \label{fig:lean}
+\end{figure}
+
+After understanding and failing to prove acylicity with these props and the correct equivalence of the bool and the prop, when the Prop wasn't inductive I indeed was able to prove they were equivalent,  as they were, they just weren't transitive in the general sense, that is why I couldn't prove the acyclicity from these. So I reduced the scope and started from scratch with a Reaches function (to analyze reachability), following professor Guilherme advise, I focused on well-defined and straightforward props, for both the three properties and the acyclicity prop.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{src/final.png}
+  \caption{Basic props over the graph structure, using only pathings (Reachability)}
+  \label{fig:lean}
+\end{figure}
+
+With these, the hardest part was dealing with \(\in\) statements:
+when we state \(\forall v \in G\), we are quantifying over a vertex \(v\),
+so we must prove that this vertex exists and belongs to \(G\).
+For that, we used the auxiliary \texttt{reaches} functions:
+\texttt{reaches\_inv} handles the \(\in\) reasoning, while
+\texttt{Reaches.trans} handles the transitivity of paths
+(if \(x \rightsquigarrow y\) and \(y \rightsquigarrow z\),
+then \(x \rightsquigarrow z\)).
+
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{src/reaches_inv.png}
+    \caption{Definition for Reaches In prop}
+  \end{minipage}\hfill
+  \begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{src/goalinv.png}
+    \caption{Goal we aimed for the prop}
+  \end{minipage}
+\end{figure}
+
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{src/reach_tran.png}
+    \caption{Definition for the Reaches Transitive Prop}
+  \end{minipage}\hfill
+  \begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{src/goalreachtrns.png}
+    \caption{Goal we aimed for the prop}
+  \end{minipage}
+\end{figure}
+
+
+Assembling the code from Figures 3 and 10 along with the code from Figures 11 and 14, we could easily prove our target theorem, that acyclicity is the same as having Asymmetry, Irreflexivity and Transitivity.  
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{src/finalproof.png}
+  \caption{Target proof}
+  \label{fig:lean}
+\end{figure}
+
+Using simple lean techniques, learned in class we could prove this from scratch, no other lib needed, unfold, intros, exact, constructor and refine (the most annoying to use) and we are done!
 
 
 % ----------------------------------------
 % bibliography
-\addtocontents{toc}{\protect\setcounter{tocdepth}{1}}
-\addcontentsline{toc}{section}{References}
-\bibliography{references.bib}{}
-\bibliographystyle{acm}
+
+\begin{thebibliography}{9}
+\bibitem{Kementzey}
+\url{https://lean-forward.github.io/pubs/kementzey_bsc_thesis.pdf}
+\textit{Kementzey Bachelor Thesis}.
+\bibitem{Matlib}
+\url{https://github.com/leanprover-community/mathlib4/tree/fbe77601aba49915466829996621694648a19266/Mathlib/Combinatorics/SimpleGraph}
+\textit{Matlib implementation of Graphs}.
+\end{thebibliography}
 
 \end{document}
 
